@@ -76,7 +76,7 @@ Everything is saved in `%APPDATA%\EmberBar\config.toml`. A few extras, such as f
 
 ## Updates
 
-EmberBar checks when it starts, and again when you open it if the last check was more than 6 hours ago.
+EmberBar checks when it starts, and again when you open it if the last check was more than 6 hours ago. If there's no connection yet, it tries again by itself. A new version shows up at the top of the list when you open EmberBar.
 
 Choose what happens in Settings > General > Updates:
 

@@ -221,6 +221,18 @@ fn asked_file() -> PathBuf {
     crate::config::dir().join("update-asked.txt")
 }
 
+/// How long to wait after `fails` failed checks in a row. Right after sign-in
+/// the network often isn't up yet, so the first tries come quickly.
+pub fn retry_secs(fails: u32) -> u32 {
+    match fails {
+        0 | 1 => 15,
+        2 => 30,
+        3 => 60,
+        4 => 300,
+        _ => 1800,
+    }
+}
+
 /// The release notes for `version`.
 pub fn page(version: &str) -> String {
     format!("https://github.com/denisxd7/EmberBar/releases/tag/v{version}")

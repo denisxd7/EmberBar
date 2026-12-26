@@ -28,6 +28,8 @@ const TIMER_CARET: usize = 2;
 const TIMER_PANE: usize = 3;
 /// Looks for `timer ...` timers that have run out.
 const TIMER_ALERT: usize = 4;
+/// Checks for updates again after a check that failed.
+const TIMER_RETRY: usize = 5;
 const HOTKEY_ID: i32 = 1;
 
 // Layout, in DIPs.
@@ -249,6 +251,8 @@ pub struct App {
     updater: Updater,
     /// When updates were last looked for.
     update_at: Option<Instant>,
+    /// Update checks or downloads that failed in a row.
+    update_fails: u32,
     /// The update row was picked: install as soon as the download is done.
     install_asked: bool,
     /// An update the user asked for just finished: open and say so, until closed.
@@ -382,6 +386,7 @@ impl App {
             moving_pin: None,
             updater: Updater::new(hwnd),
             update_at: None,
+            update_fails: 0,
             quiet_download: None,
             notify_url: None,
             install_asked: false,
@@ -679,7 +684,8 @@ impl App {
         self.indexer_stale = self.files.status.service.load(Ordering::Relaxed) && update::indexer_stale();
         self.indexer_row = self.indexer_stale && update::offer_indexer();
         // EmberBar runs for weeks at a time; look again a few times a day.
-        if self.update_at.is_none_or(|t| t.elapsed().as_secs() > 6 * 3600) {
+        let wait = if matches!(self.updater.state(), UpdateState::Failed) { 5 } else { 6 * 3600 };
+        if self.update_at.is_none_or(|t| t.elapsed().as_secs() > wait) {
             self.check_updates(false);
         }
         self.kick();
@@ -724,6 +730,7 @@ impl App {
         if self.cfg.updates == "off" && !by_hand {
             return;
         }
+        unsafe { KillTimer(Some(self.hwnd), TIMER_RETRY).ok() };
         self.update_at = Some(Instant::now());
         self.updater.check();
     }
@@ -735,6 +742,17 @@ impl App {
 
     /// A check or download finished.
     fn on_update(&mut self) {
+        match self.updater.state() {
+            UpdateState::Failed => {
+                self.update_fails += 1;
+                if self.cfg.updates != "off" {
+                    let ms = update::retry_secs(self.update_fails) * 1000;
+                    unsafe { SetTimer(Some(self.hwnd), TIMER_RETRY, ms, None) };
+                }
+            }
+            UpdateState::Latest | UpdateState::Ready(..) => self.update_fails = 0,
+            _ => {}
+        }
         match self.updater.state() {
             UpdateState::Available(r) => {
                 crate::log(format!("update: {} is available", r.version));
@@ -805,6 +823,7 @@ impl App {
         match self.updater.state() {
             UpdateState::Checking => "Checking for a new version\u{2026}".into(),
             UpdateState::Latest => format!("EmberBar {cur} is the latest version"),
+            UpdateState::Failed if self.cfg.updates != "off" => "Couldn't reach GitHub. Trying again in a moment".into(),
             UpdateState::Failed => "Couldn't reach GitHub to check for updates".into(),
             UpdateState::Idle => "Auto installs new versions, notify offers them, off doesn't check".into(),
             UpdateState::Available(r) | UpdateState::Downloading(r) | UpdateState::Ready(r, _) => format!("You have {cur}; {} is out", r.version),
@@ -825,9 +844,6 @@ impl App {
     /// The row offering a new version above pins and recent items. Automatic
     /// updates install quietly instead, unless this copy can't do that.
     fn update_row(&self) -> Option<Item> {
-        if self.cfg.updates == "off" {
-            return None;
-        }
         let r = match self.updater.state() {
             UpdateState::Available(r) | UpdateState::Downloading(r) | UpdateState::Ready(r, _) => r,
             _ => return None,
@@ -936,11 +952,11 @@ impl App {
         if self.mode == Mode::Recent {
             // Pins first, then (if they're on) the most used and recent files.
             let mut rows = self.history.pins();
-            if let Some(u) = self.update_row() {
-                rows.insert(0, u);
-            }
             if self.indexer_row {
                 rows.insert(0, sources::indexer_item());
+            }
+            if let Some(u) = self.update_row() {
+                rows.insert(0, u);
             }
             if self.updated.is_some() {
                 rows.insert(0, sources::updated_item());
@@ -3089,6 +3105,7 @@ impl App {
                 }
             }
             WM_TIMER if wp.0 == TIMER_ALERT => self.check_timers(),
+            WM_TIMER if wp.0 == TIMER_RETRY => self.check_updates(false),
             WM_TIMER if wp.0 == TIMER_CARET => {
                 self.caret_on = !self.caret_on;
                 self.kick();
