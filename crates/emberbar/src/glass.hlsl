@@ -121,10 +121,11 @@ float4 ps(VSOut i) : SV_Target
             col *= lerp(0.80, 0.30, saturate((bg - 0.12) * 1.6));
         else
         {
-            // Light glass brightens like a screen blend: what's behind still
-            // tints the panel instead of being washed toward a flat grey.
-            col = lerp(luma(col).xxx, col, 1.25);
-            col = 1.0 - (1.0 - saturate(col)) * lerp(0.075, 0.20, saturate((bg - 0.35) * 1.6));
+            // Light glass: lift brightness into a range dark text reads on,
+            // but keep the colour and shading of what's behind. The floor
+            // sets the text contrast over a dark desktop.
+            float l = luma(col);
+            col = lerp(0.81, 0.955, saturate(l)) + (col - l) * 0.62;
         }
         col = lerp(col, uTint.rgb, uTint.a);
     }

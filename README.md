@@ -13,14 +13,14 @@
   <img src="docs/search.png" width="760" alt="EmberBar showing an app, with its details and actions beside the results">
 </p>
 
-Press <kbd>Alt</kbd> + <kbd>Space</kbd> and type. EmberBar finds your apps, your files on every drive, Windows settings and open windows, and shows what you can do with each one next to the results. It's a small native app, with no Electron or .NET.
+Press <kbd>Alt</kbd> + <kbd>Space</kbd>, the default key, and type. EmberBar finds your apps, your files on every drive, Windows settings and open windows, and shows what you can do with each one next to the results. It's a small native app, with no Electron or .NET.
 
 ## Install
 
 Download `EmberBar-x.y.z-x64-setup.exe` from the [latest release](https://github.com/denisxd7/EmberBar/releases/latest) and run it. It needs 64-bit Windows 10 or 11.
 
 - Windows asks for admin once, for the service that makes file search faster. You can untick it, and EmberBar then indexes your files itself.
-- If you have Heimdall, the setup offers to remove it. EmberBar starts with your Heimdall settings, shortcuts and history.
+- If you have Heimdall, the setup offers to remove it. EmberBar starts with your Heimdall settings, shortcuts and history, so it keeps your old hotkey if you had changed it.
 - The app isn't code-signed, so Windows SmartScreen or your antivirus may warn about it. The source is all here if you would rather build it yourself.
 
 To remove it, use Settings > Apps like any other program.
@@ -64,7 +64,7 @@ To remove it, use Settings > Apps like any other program.
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copy its path |
 | <kbd>Ctrl</kbd> + <kbd>,</kbd> | Settings |
 
-You can change the hotkey in Settings, including to <kbd>Win</kbd> on its own or <kbd>Ctrl</kbd> twice.
+The default hotkey is <kbd>Alt</kbd> + <kbd>Space</kbd>. You can change it in Settings > General, including to <kbd>Win</kbd> on its own or <kbd>Ctrl</kbd> twice.
 
 Everything is saved in `%APPDATA%\EmberBar\config.toml`. A few extras, such as folders to skip and your own web searches, are only in that file, and each one is explained at the top.
 
@@ -72,7 +72,7 @@ Everything is saved in `%APPDATA%\EmberBar\config.toml`. A few extras, such as f
 
 Choose what happens in Settings > General > Updates:
 
-- **Notify** tells you about a new version. Press Enter on it to download, install and restart.
+- **Notify** (the default) tells you about a new version. Press Enter on it to download, install and restart.
 - **Auto** installs new versions by itself while the search bar is closed.
 - **Off** never checks. You can still check by hand in Settings > More.
 

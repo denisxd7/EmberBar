@@ -197,10 +197,10 @@ impl Theme {
                 glass,
                 round,
                 text: Color::rgba(0.05, 0.05, 0.07, 0.92),
-                sub: Color::rgba(0.0, 0.0, 0.02, 0.54),
-                faint: Color::rgba(0.0, 0.0, 0.02, 0.38),
+                sub: Color::rgba(0.0, 0.0, 0.02, if glass { 0.66 } else { 0.54 }),
+                faint: Color::rgba(0.0, 0.0, 0.02, if glass { 0.52 } else { 0.38 }),
                 line: Color::rgba(0.0, 0.0, 0.0, 0.08),
-                hl: if colourful(accent) { mix(accent, Color::rgba(0.0, 0.0, 0.0, 1.0), 0.2) } else { Color::rgba(0.0, 0.0, 0.0, 1.0) },
+                hl: if colourful(accent) { mix(accent, Color::rgba(0.0, 0.0, 0.0, 1.0), if glass { 0.4 } else { 0.2 }) } else { Color::rgba(0.0, 0.0, 0.0, 1.0) },
             }
         }
     }
@@ -2458,7 +2458,7 @@ impl App {
         let tint = match (th.dark, th.glass) {
             (true, true) => [0.06, 0.065, 0.08, 0.30],
             (true, false) => [0.115, 0.12, 0.135, 1.0],
-            (false, true) => [0.985, 0.985, 0.99, 0.12],
+            (false, true) => [0.985, 0.985, 0.99, 0.06],
             (false, false) => [0.955, 0.957, 0.965, 1.0],
         };
         let has_backdrop = gfx.has_backdrop();
@@ -2746,7 +2746,7 @@ impl App {
         let bottom = M + h - PAD;
         g.push_clip(Rect::new(x0, M + BAR, self.pw.x, h - BAR));
         let card = Rect::new(x0 + 2.0, top + 2.0, PREVIEW - 10.0, (bottom - top - 4.0).max(0.0));
-        let (bg, rim, hover) = if th.dark { (white(0.045), white(0.07), white(0.08)) } else { (white(0.55), black(0.06), black(0.05)) };
+        let (bg, rim, hover) = if th.dark { (white(0.045), white(0.07), white(0.08)) } else { (white(if th.glass { 0.24 } else { 0.55 }), if th.glass { white(0.45) } else { black(0.06) }, black(0.05)) };
         g.fill_round(card, 14.0 * th.round, bg);
         g.stroke_round(card, 14.0 * th.round, rim);
         let cx = card.x + 16.0;

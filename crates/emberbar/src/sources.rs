@@ -570,7 +570,7 @@ pub fn settings(q: &str, tab: usize, cfg: &Config, recording: bool, notice: Opti
     let hotkey_sub = match (recording, notice) {
         (true, _) => "Press the new shortcut now. Esc cancels.",
         (false, Some(n)) => n,
-        (false, None) => "Opens EmberBar. Press Win alone to replace the Start menu, or Ctrl twice",
+        (false, None) => "Opens EmberBar. The default is Alt+Space. Win alone or Ctrl twice also work",
     };
     let hotkey = if recording { "\u{2026}".to_string() } else { cfg.hotkey.clone() };
     let web = default_web(cfg).map(|w| w.name.clone()).unwrap_or_default();

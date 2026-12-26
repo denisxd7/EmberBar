@@ -63,7 +63,7 @@ Name: "{userprograms}\EmberBar"; Filename: "{app}\emberbar.exe"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "EmberBar"; ValueData: """{app}\emberbar.exe"" --background"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\emberbar.exe"; Parameters: "{code:StartParams}"; Description: "Start EmberBar (press Alt+Space to open it)"; Flags: nowait postinstall
+Filename: "{app}\emberbar.exe"; Parameters: "{code:StartParams}"; Description: "Start EmberBar (the default key to open it is Alt+Space)"; Flags: nowait postinstall
 
 [Code]
 // EmberBar passes /UPDATE when it installs a new version of itself.

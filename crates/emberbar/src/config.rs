@@ -120,7 +120,7 @@ const HEADER: &str = "\
 # EmberBar configuration. Saved changes apply the next time EmberBar opens.
 # Most of these can also be changed from EmberBar itself: type `settings`.
 #
-# hotkey       e.g. \"Alt+Space\", \"F5\", \"Ctrl+Shift+K\", \"Double Ctrl\", or \"Win\" to replace the Start menu
+# hotkey       default \"Alt+Space\"; or e.g. \"F5\", \"Ctrl+Shift+K\", \"Double Ctrl\", or \"Win\" to replace the Start menu
 # passthrough  apps where the hotkey keeps its normal meaning, e.g. [\"chrome.exe\"]
 # game_mode    release the hotkey while a fullscreen game or video has focus
 # theme        \"system\" | \"dark\" | \"light\"
@@ -169,6 +169,11 @@ fn adopt(old: &std::path::Path, new: &std::path::Path) {
     for f in ["config.toml", "history.json"] {
         std::fs::copy(old.join(f), new.join(f)).ok();
     }
+    // Heimdall's updates being off says nothing about EmberBar's.
+    let cfg = new.join("config.toml");
+    if let Ok(s) = std::fs::read_to_string(&cfg) {
+        std::fs::write(&cfg, s.replace("\nupdates = \"off\"", "\nupdates = \"notify\"")).ok();
+    }
 }
 
 #[cfg(test)]
@@ -180,10 +185,12 @@ mod adopt_tests {
         super::adopt(&old, &new);
         assert!(!new.exists(), "nothing to copy");
         std::fs::create_dir_all(&old).unwrap();
-        std::fs::write(old.join("config.toml"), "theme = \"light\"").unwrap();
+        std::fs::write(old.join("config.toml"), "theme = \"light\"\nupdates = \"off\"\n").unwrap();
         std::fs::write(old.join("history.json"), "{}").unwrap();
         super::adopt(&old, &new);
-        assert_eq!(std::fs::read_to_string(new.join("config.toml")).unwrap(), "theme = \"light\"");
+        assert_eq!(std::fs::read_to_string(new.join("config.toml")).unwrap(), "theme = \"light\"\nupdates = \"notify\"\n");
+        assert_eq!(super::Config::default().updates, "notify");
+        assert!(std::fs::read_to_string(old.join("config.toml")).unwrap().contains("off"));
         assert!(new.join("history.json").exists() && old.join("config.toml").exists());
         std::fs::remove_dir_all(&base).ok();
     }
