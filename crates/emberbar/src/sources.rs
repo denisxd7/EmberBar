@@ -335,6 +335,18 @@ pub fn update_item(version: &str, note: &str) -> Item {
     it
 }
 
+/// Rows about EmberBar itself, listed under NEWS above pins and recent items.
+pub fn is_news(it: &Item) -> bool {
+    matches!(it.key.as_str(), "h:updated" | "h:update" | "h:status" | "h:indexer")
+}
+
+/// How a check for updates that was started by hand is going.
+pub fn status_item(title: &str, note: &str, checking: bool) -> Item {
+    let mut it = Item::new(title, note, Kind::Command, emberbar_icon(), Action::EmberBar(Internal::CheckUpdates)).with_key("h:status");
+    it.value = if checking { "\u{2026}" } else { "Check again" }.into();
+    it
+}
+
 /// The row at the top of the empty view right after an update.
 pub fn updated_item() -> Item {
     let v = env!("CARGO_PKG_VERSION");

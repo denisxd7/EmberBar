@@ -257,6 +257,8 @@ pub struct App {
     install_asked: bool,
     /// An update the user asked for just finished: open and say so, until closed.
     pub updated: Option<Instant>,
+    /// The user asked for an update check: say how it went, until closed.
+    checked: bool,
     /// A version being downloaded to install quietly, to report if it fails.
     quiet_download: Option<String>,
     /// What clicking the current notification opens.
@@ -391,6 +393,7 @@ impl App {
             notify_url: None,
             install_asked: false,
             updated: None,
+            checked: false,
             indexer_stale: false,
             indexer_row: false,
             user_moved: false,
@@ -696,6 +699,7 @@ impl App {
             return;
         }
         self.visible = false;
+        self.checked = false;
         // Closed before anyone could read it: Windows kept another window in front.
         if self.updated.take().is_some_and(|t| t.elapsed().as_millis() < 2500) {
             self.notify_updated();
@@ -841,6 +845,21 @@ impl App {
         }
     }
 
+    /// How the check the user asked for went.
+    fn status_row(&self) -> Item {
+        let v = env!("CARGO_PKG_VERSION");
+        let again = if self.cfg.updates == "off" { "Enter tries again" } else { "Trying again in a moment" };
+        match self.updater.state() {
+            UpdateState::Checking => sources::status_item("Checking for a new version\u{2026}", &format!("You have EmberBar {v}"), true),
+            UpdateState::Failed => sources::status_item("Couldn't reach GitHub", again, false),
+            UpdateState::Latest | UpdateState::Idle => sources::status_item("EmberBar is up to date", &format!("{v} is the latest version"), false),
+            // Auto is on: it's fetched quietly and installed once this closes.
+            UpdateState::Available(r) | UpdateState::Downloading(r) | UpdateState::Ready(r, _) => {
+                sources::status_item(&format!("EmberBar {} is out", r.version), "It installs by itself after you close EmberBar", true)
+            }
+        }
+    }
+
     /// The row offering a new version above pins and recent items. Automatic
     /// updates install quietly instead, unless this copy can't do that.
     fn update_row(&self) -> Option<Item> {
@@ -854,8 +873,33 @@ impl App {
 
     // ---- results -----------------------------------------------------------
 
-    /// Rows shown at once: the recent view and search each have their own limit.
+    /// Rows shown at once. A second heading takes the place of one.
     fn max_rows(&self) -> usize {
+        self.row_limit() - (self.news_gap() > 0.0) as usize
+    }
+
+    /// How many rows at the top belong under NEWS.
+    fn news_rows(&self) -> usize {
+        if self.mode != Mode::Recent {
+            return 0;
+        }
+        self.items.iter().take_while(|i| sources::is_news(i)).count()
+    }
+
+    /// Room for the heading between the news and the rows below it.
+    fn news_gap(&self) -> f32 {
+        let news = self.news_rows();
+        if news > 0 && news < self.items.len() { HEADER } else { 0.0 }
+    }
+
+    /// Where row `i` of the list starts.
+    fn row_y(&self, i: usize) -> f32 {
+        let gap = if i >= self.news_rows() { self.news_gap() } else { 0.0 };
+        self.list_top() + i.saturating_sub(self.scroll) as f32 * ROW + gap
+    }
+
+    /// The recent view and search each have their own limit.
+    fn row_limit(&self) -> usize {
         if self.mode == Mode::Settings {
             // What fits under the tabs in the window's least height.
             return ((PANE_MIN_H - BAR - 2.0 * PAD - TABS_H) / ROW) as usize;
@@ -955,7 +999,7 @@ impl App {
             if self.indexer_row {
                 rows.insert(0, sources::indexer_item());
             }
-            if let Some(u) = self.update_row() {
+            if let Some(u) = self.update_row().or_else(|| self.checked.then(|| self.status_row())) {
                 rows.insert(0, u);
             }
             if self.updated.is_some() {
@@ -968,7 +1012,9 @@ impl App {
                     }
                 }
             }
-            rows.truncate(self.max_rows());
+            // The heading between news and the rest takes the place of a row.
+            let news = rows.iter().any(sources::is_news) as usize;
+            rows.truncate(self.row_limit() - news);
             for (i, r) in rows.iter_mut().enumerate() {
                 r.score = 1000 - i as i32;
             }
@@ -1177,7 +1223,7 @@ impl App {
         if n == 0 {
             BAR
         } else {
-            let list = BAR + PAD * 2.0 + self.header_h() + n as f32 * ROW;
+            let list = BAR + PAD * 2.0 + self.header_h() + self.news_gap() + n as f32 * ROW;
             if self.pw.target > 0.0 {
                 list.max(PANE_MIN_H)
             } else {
@@ -1187,7 +1233,7 @@ impl App {
     }
 
     fn sel_target(&self) -> f32 {
-        self.list_top() + (self.sel.saturating_sub(self.scroll)) as f32 * ROW
+        self.row_y(self.sel)
     }
 
     fn ensure_visible(&mut self) {
@@ -1224,18 +1270,13 @@ impl App {
         if x < M || x > M + self.panel_w() {
             return None;
         }
-        let top = self.list_top();
-        if y < top {
-            return None;
-        }
-        let r = ((y - top) / ROW) as usize;
-        (r < self.visible_rows()).then_some(self.scroll + r)
+        (self.scroll..self.scroll + self.visible_rows()).find(|&i| (self.row_y(i)..self.row_y(i) + ROW).contains(&y))
     }
 
     /// The row under height `y`, ignoring where the pointer is across.
     fn row_at_y(&self, y: f32) -> usize {
-        let r = ((y - self.list_top()).max(0.0) / ROW) as usize;
-        self.scroll + r.min(self.visible_rows().saturating_sub(1))
+        let rows = self.scroll..self.scroll + self.visible_rows();
+        rows.rev().find(|&i| self.row_y(i) <= y).unwrap_or(self.scroll)
     }
 
     /// The scrollbar's track and thumb, when there are more results than rows.
@@ -1245,7 +1286,7 @@ impl App {
         if n == 0 || len <= n {
             return None;
         }
-        let track = Rect::new(M + self.panel_w() - 9.0, self.list_top() + 4.0, 4.0, n as f32 * ROW - 8.0);
+        let track = Rect::new(M + self.panel_w() - 9.0, self.list_top() + 4.0, 4.0, n as f32 * ROW + self.news_gap() - 8.0);
         let thumb_h = (track.h * n as f32 / len as f32).max(24.0);
         let ty = track.y + (track.h - thumb_h) * self.scroll as f32 / (len - n) as f32;
         Some((track, Rect::new(track.x, ty, track.w, thumb_h)))
@@ -1517,9 +1558,10 @@ impl App {
                 return false;
             }
             Internal::CheckUpdates => {
+                self.checked = true;
                 self.check_updates(true);
-                self.open_settings();
-                self.select_key(Some("set:Updates".into()));
+                // The answer shows under NEWS, in the empty view.
+                self.close_settings();
                 return false;
             }
             Internal::ImportFlow => {
@@ -1734,7 +1776,7 @@ impl App {
                 (x, y)
             }
             None => {
-                let y = self.list_top() + (self.sel.saturating_sub(self.scroll) + 1) as f32 * ROW;
+                let y = self.row_y(self.sel) + ROW;
                 (M + self.panel_w() - MENU_W - 12.0, y - 6.0)
             }
         };
@@ -2637,23 +2679,31 @@ impl App {
                 }
             } else if self.header_h() > 0.0 {
                 let pinned = self.items.iter().filter(|i| self.history.pinned(&i.key)).count();
+                let news = self.news_rows();
                 let header = match self.mode {
                     Mode::Help => "TIPS",
-                    _ if pinned == self.items.len() => "PINNED",
+                    _ if pinned + news == self.items.len() => "PINNED",
                     _ if pinned > 0 => "PINNED AND RECENT",
                     _ => "RECENT",
                 };
-                g.text(header, &g.fonts.header, Rect::new(M + 22.0, M + BAR + PAD, 200.0, HEADER), th.faint);
+                let heading = |t: &str, y: f32| g.text(t, &g.fonts.header, Rect::new(M + 22.0, y, 200.0, HEADER), th.faint);
+                if news > 0 {
+                    heading("NEWS", M + BAR + PAD);
+                }
+                if news == 0 {
+                    heading(header, M + BAR + PAD);
+                } else if news < self.items.len() {
+                    heading(header, self.row_y(news) - HEADER);
+                }
             }
-            let top = self.list_top();
             for vi in 0..n {
                 let i = self.scroll + vi;
                 let Some(it) = self.items.get(i) else { break };
                 if self.hover_row == Some(i) && i != self.sel && self.menu.is_none() {
                     let c = if th.dark { Color::rgba(1.0, 1.0, 1.0, 0.05) } else { Color::rgba(0.0, 0.0, 0.0, 0.04) };
-                    g.fill_round(Rect::new(M + 8.0, top + vi as f32 * ROW, w - 16.0, ROW), 12.0 * th.round, c);
+                    g.fill_round(Rect::new(M + 8.0, self.row_y(i), w - 16.0, ROW), 12.0 * th.round, c);
                 }
-                self.draw_row(g, it, i == self.sel, top + vi as f32 * ROW, w, missing);
+                self.draw_row(g, it, i == self.sel, self.row_y(i), w, missing);
             }
             if let Some((_, thumb)) = self.scrollbar() {
                 let c = if self.thumb_grab.is_some() { th.sub } else { th.faint };
