@@ -15,6 +15,14 @@
 
 Press <kbd>Alt</kbd> + <kbd>Space</kbd>, the default key, and type. EmberBar finds your apps, your files on every drive, Windows settings and open windows, and shows what you can do with each one next to the results. It's a small native app, with no Electron or .NET.
 
+## How it looks
+
+| | |
+|:---:|:---:|
+| <img src="docs/light.png" alt="The light theme, with the wallpaper's colours showing through the glass"><br>Light theme | <img src="docs/christmas.png" alt="Snow falling in the search window"><br>Christmas mode |
+| <img src="docs/shortcut.png" alt="Typing insta offers to open instagram.com"><br>Your own shortcuts | <img src="docs/convert.png" alt="Typing 10 km to mi shows 6.2137 mi"><br>Unit conversion |
+| <img src="docs/timer.png" alt="Typing timer 10m tea offers to start a 10 minute timer"><br>Timers | <img src="docs/settings.png" alt="The Look tab in the settings"><br>Settings |
+
 ## Install
 
 Download `EmberBar-x.y.z-x64-setup.exe` from the [latest release](https://github.com/denisxd7/EmberBar/releases/latest) and run it. It needs 64-bit Windows 10 or 11.
@@ -35,9 +43,7 @@ To remove it, use Settings > Apps like any other program.
 
 **Christmas mode.** Snow falls in the search window. It's off until you turn it on.
 
-<p align="center">
-  <img src="docs/settings.png" width="760" alt="The Look tab in EmberBar's settings">
-</p>
+**Faster startup.** Windows makes startup apps wait a little after you sign in. Turn on **Start up faster** in Settings > General and EmberBar starts through Task Scheduler instead. It's off by default.
 
 ## Things to type
 
@@ -69,6 +75,8 @@ The default hotkey is <kbd>Alt</kbd> + <kbd>Space</kbd>. You can change it in Se
 Everything is saved in `%APPDATA%\EmberBar\config.toml`. A few extras, such as folders to skip and your own web searches, are only in that file, and each one is explained at the top.
 
 ## Updates
+
+EmberBar checks when it starts, and again when you open it if the last check was more than 6 hours ago.
 
 Choose what happens in Settings > General > Updates:
 

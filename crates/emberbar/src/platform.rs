@@ -243,6 +243,75 @@ pub fn set_autostart(on: bool) {
     }
 }
 
+/// The scheduled task's name. The installer builds the same one to remove it.
+fn task_name() -> String {
+    format!("EmberBar {}", std::env::var("USERNAME").unwrap_or_default())
+}
+
+fn task_xml(user: &str, exe: &str) -> String {
+    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let (user, exe) = (esc(user), esc(exe));
+    // Priority 4 is a normal process; tasks default to below normal. No time
+    // limit, or Windows would close EmberBar after three days.
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+<RegistrationInfo><Description>Starts EmberBar as soon as you sign in. Turn it off in EmberBar's settings.</Description></RegistrationInfo>
+<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger></Triggers>
+<Principals><Principal id="A"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowHardTerminate>true</AllowHardTerminate><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>4</Priority><Enabled>true</Enabled></Settings>
+<Actions Context="A"><Exec><Command>{exe}</Command><Arguments>--background</Arguments></Exec></Actions>
+</Task>
+"#
+    )
+}
+
+fn schtasks(args: &[&str]) -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    std::process::Command::new(format!(r"{root}\System32\schtasks.exe"))
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
+/// Start `exe` from Task Scheduler at sign-in, which skips the delay Windows
+/// gives ordinary startup apps. The usual startup entry stays as a backup: a
+/// second background launch just exits. Returns false if Windows refused.
+pub fn set_fast_start(on: bool, exe: &std::path::Path) -> bool {
+    let name = task_name();
+    if !on {
+        return schtasks(&["/Delete", "/TN", &name, "/F"]);
+    }
+    let var = |k: &str| std::env::var(k).unwrap_or_default();
+    let xml = task_xml(&format!("{}\\{}", var("USERDOMAIN"), var("USERNAME")), &exe.to_string_lossy());
+    let bytes: Vec<u8> = std::iter::once(0xFEFF).chain(xml.encode_utf16()).flat_map(u16::to_le_bytes).collect();
+    let file = std::env::temp_dir().join(format!("emberbar-task-{}.xml", std::process::id()));
+    let ok = std::fs::write(&file, bytes).is_ok() && schtasks(&["/Create", "/TN", &name, "/XML", &file.to_string_lossy(), "/F"]);
+    std::fs::remove_file(&file).ok();
+    ok
+}
+
+#[cfg(test)]
+mod startup_tests {
+    #[test]
+    fn task_text_is_escaped() {
+        let x = super::task_xml(r"PC\A&B", r"C:\R&D\emberbar.exe");
+        assert!(x.contains(r"<UserId>PC\A&amp;B</UserId>") && x.contains(r"<Command>C:\R&amp;D\emberbar.exe</Command>"));
+    }
+
+    /// Really adds or removes the task: FAST=on|off, EXE=the program to start.
+    #[test]
+    #[ignore]
+    fn live_task() {
+        let on = std::env::var("FAST").unwrap() == "on";
+        assert!(super::set_fast_start(on, std::path::Path::new(&std::env::var("EXE").unwrap())));
+    }
+}
+
 pub fn file_name(path: &str) -> &str {
     path.trim_end_matches('\\').rsplit('\\').next().unwrap_or(path)
 }

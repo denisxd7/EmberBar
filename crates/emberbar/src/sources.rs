@@ -25,6 +25,7 @@ const G_SETTINGS: char = '\u{E713}';
 const G_EDIT: char = '\u{E70F}';
 const G_KEYBOARD: char = '\u{E765}';
 const G_STARTUP: char = '\u{E768}';
+const G_FAST: char = '\u{E945}';
 const G_TRAY: char = '\u{E7F4}';
 const G_THEME: char = '\u{E706}';
 const G_GLASS: char = '\u{E81E}';
@@ -581,6 +582,7 @@ pub fn settings(q: &str, tab: usize, cfg: &Config, recording: bool, notice: Opti
     let mut rows: Vec<(usize, &str, &str, char, Action, String)> = vec![
         (0, "Hotkey", hotkey_sub, G_KEYBOARD, set(S::Hotkey), hotkey),
         (0, "Start with Windows", "Open in the background when you sign in", G_STARTUP, set(S::Autostart), on(cfg.start_with_windows)),
+        (0, "Start up faster", "Use Task Scheduler to skip the wait Windows gives startup apps", G_FAST, set(S::FastStart), on(cfg.start_with_windows && cfg.fast_start)),
         (0, "Tray icon", "Show EmberBar in the notification area", G_TRAY, set(S::Tray), on(cfg.tray)),
         (0, "Game mode", "Release the hotkey while a fullscreen game has focus", G_GAME, set(S::GameMode), on(cfg.game_mode)),
         (0, "Updates", update_note, G_UPDATE, set(S::Updates), cap(&cfg.updates)),

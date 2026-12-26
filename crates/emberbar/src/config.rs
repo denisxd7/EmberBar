@@ -50,6 +50,8 @@ pub struct Config {
     /// Documents\EmberBar notes.md.
     pub notes: String,
     pub start_with_windows: bool,
+    /// Start through Task Scheduler, which is quicker at sign-in.
+    pub fast_start: bool,
     /// "auto" (download and install new versions), "notify" (offer them) or "off".
     pub updates: String,
     /// Show an icon in the notification area.
@@ -101,6 +103,7 @@ impl Default for Config {
             close_on_copy: false,
             notes: String::new(),
             start_with_windows: true,
+            fast_start: false,
             updates: "notify".into(),
             tray: true,
             default_web: "ddg".into(),
@@ -137,6 +140,7 @@ const HEADER: &str = "\
 # exclude      left out of file search: drives, folders or folder names anywhere,
 #              e.g. ['D:', 'C:\\Windows', 'node_modules'] (single quotes keep the \\ as is)
 # updates      \"auto\" (install new versions while EmberBar is closed) | \"notify\" | \"off\"
+# fast_start   use Task Scheduler to start sooner at sign-in; needs start_with_windows
 # tray         show an icon in the notification area
 # clear_on_close  open with an empty search box instead of the last search
 # close_on_copy   close EmberBar after copying a path (Ctrl+C or Copy path)

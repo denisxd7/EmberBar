@@ -477,6 +477,22 @@ impl App {
         }
     }
 
+    /// Make Windows match the startup settings. `had_task`: the scheduled task
+    /// was in use until now.
+    fn sync_startup(&mut self, had_task: bool) {
+        platform::set_autostart(self.cfg.start_with_windows);
+        let want = self.cfg.start_with_windows && self.cfg.fast_start;
+        if want == had_task {
+            return;
+        }
+        let ok = std::env::current_exe().is_ok_and(|exe| platform::set_fast_start(want, &exe));
+        if want && !ok {
+            crate::log("startup: Windows refused the scheduled task");
+            self.cfg.fast_start = false;
+            self.notify("Couldn't turn on faster startup", "Windows refused it. EmberBar still starts the usual way.", None);
+        }
+    }
+
     fn sync_tray(&mut self) {
         let tip = format!("EmberBar ({})", self.cfg.hotkey);
         self.tray.set(self.cfg.tray, &tip);
@@ -552,10 +568,11 @@ impl App {
     pub fn show(&mut self) {
         if let Some(cfg) = self.loader.poll() {
             let hotkey_changed = cfg.hotkey != self.cfg.hotkey;
-            if cfg.start_with_windows != self.cfg.start_with_windows {
-                platform::set_autostart(cfg.start_with_windows);
-            }
+            let was = (self.cfg.start_with_windows, self.cfg.fast_start);
             self.cfg = cfg;
+            if was != (self.cfg.start_with_windows, self.cfg.fast_start) {
+                self.sync_startup(was.0 && was.1);
+            }
             if hotkey_changed {
                 self.rebind_hotkey();
             }
@@ -1556,9 +1573,15 @@ impl App {
                 // a shortcut: the hook reports both.
                 crate::winkey::set(self.hwnd, crate::winkey::WIN | crate::winkey::CTRL);
             }
-            Setting::Autostart => {
-                c.start_with_windows = !c.start_with_windows;
-                platform::set_autostart(c.start_with_windows);
+            Setting::Autostart | Setting::FastStart => {
+                let had_task = c.start_with_windows && c.fast_start;
+                if s == Setting::Autostart {
+                    c.start_with_windows = !c.start_with_windows;
+                } else {
+                    c.fast_start = !had_task;
+                    c.start_with_windows |= c.fast_start;
+                }
+                self.sync_startup(had_task);
             }
             Setting::Tray => c.tray = !c.tray,
             Setting::Theme => cycle(&mut c.theme, &["system", "dark", "light"]),
@@ -2014,8 +2037,9 @@ impl App {
             1 => self.show(),
             2 => self.open_settings(),
             3 => {
+                let had_task = self.cfg.start_with_windows && self.cfg.fast_start;
                 self.cfg.start_with_windows = !self.cfg.start_with_windows;
-                platform::set_autostart(self.cfg.start_with_windows);
+                self.sync_startup(had_task);
                 self.save_config();
             }
             4 => {

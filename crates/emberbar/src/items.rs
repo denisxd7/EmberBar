@@ -89,6 +89,7 @@ pub enum Internal {
 pub enum Setting {
     Hotkey,
     Autostart,
+    FastStart,
     Tray,
     Theme,
     Glass,
@@ -112,7 +113,7 @@ impl Setting {
     /// Plain on or off, drawn as a switch.
     pub fn is_switch(self) -> bool {
         use Setting::*;
-        matches!(self, Autostart | Tray | Animations | Christmas | Recent | ClearOnClose | CloseOnCopy | GameMode)
+        matches!(self, Autostart | FastStart | Tray | Animations | Christmas | Recent | ClearOnClose | CloseOnCopy | GameMode)
     }
 }
 

@@ -151,6 +151,8 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     StopEmberBar;
+    // The "Start up faster" task, if it was turned on.
+    Exec(ExpandConstant('{sys}\schtasks.exe'), ExpandConstant('/Delete /TN "EmberBar {username}" /F'), '', SW_HIDE, ewWaitUntilTerminated, Code);
     if IndexerInstalled then
       ShellExec('runas', ExpandConstant('{app}\emberbar-indexer.exe'), 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;

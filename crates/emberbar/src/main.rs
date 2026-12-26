@@ -94,6 +94,10 @@ fn main() {
     unsafe {
         let _mutex = CreateMutexW(None, true, w!("Local\\EmberBar.Launcher"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            // Started twice at sign-in: one is enough, and nobody asked to see it.
+            if std::env::args().any(|a| a == "--background") {
+                return;
+            }
             // Already running: ask that instance to open instead. Windows only
             // lets it take the keyboard if we hand over our right to do so
             // (we got it from being launched, e.g. from the taskbar).
