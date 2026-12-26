@@ -80,7 +80,7 @@ EmberBar checks when it starts, and again when you open it if the last check was
 
 Choose what happens in Settings > General > Updates:
 
-- **Notify** (the default) tells you about a new version. Press Enter on it to download, install and restart.
+- **Notify** (the default) tells you about a new version. Press Enter on it to download and install it. EmberBar then opens again to show that it worked.
 - **Auto** installs new versions by itself while the search bar is closed.
 - **Off** never checks. You can still check by hand in Settings > More.
 

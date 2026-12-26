@@ -335,6 +335,15 @@ pub fn update_item(version: &str, note: &str) -> Item {
     it
 }
 
+/// The row at the top of the empty view right after an update.
+pub fn updated_item() -> Item {
+    let v = env!("CARGO_PKG_VERSION");
+    let mut it = Item::new(&format!("EmberBar updated to {v}"), "It worked. Enter shows what's new", Kind::Command, emberbar_icon(), Action::Url(crate::update::page(v)))
+        .with_key("h:updated");
+    it.value = "What's new".into();
+    it
+}
+
 /// The row at the top of the empty view that offers to update the indexer.
 pub fn indexer_item() -> Item {
     let mut it = Item::new(

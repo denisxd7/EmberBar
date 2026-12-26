@@ -251,11 +251,15 @@ pub struct App {
     update_at: Option<Instant>,
     /// The update row was picked: install as soon as the download is done.
     install_asked: bool,
+    /// An update the user asked for just finished: open and say so, until closed.
+    pub updated: Option<Instant>,
     /// A version being downloaded to install quietly, to report if it fails.
     quiet_download: Option<String>,
     /// What clicking the current notification opens.
     notify_url: Option<String>,
     indexer_stale: bool,
+    /// Offer the newer indexer at the top of the list this time.
+    indexer_row: bool,
     user_moved: bool,
     confirm_key: Option<String>,
     /// The app whose Uninstall was picked once, and when.
@@ -381,7 +385,9 @@ impl App {
             quiet_download: None,
             notify_url: None,
             install_asked: false,
+            updated: None,
             indexer_stale: false,
+            indexer_row: false,
             user_moved: false,
             confirm_key: None,
             uninstall_ask: None,
@@ -438,8 +444,13 @@ impl App {
         app.set_hotkey(true);
         app.sync_tray();
         if update::just_updated() {
-            let v = env!("CARGO_PKG_VERSION");
-            app.notify(&format!("EmberBar updated to {v}"), "Click to see what's new.", update::page(v));
+            // 2.0.1 and older don't record that the user asked, but only Auto
+            // installs anything by itself.
+            if update::asked_for() || app.cfg.updates != "auto" {
+                app.updated = Some(Instant::now());
+            } else {
+                app.notify_updated();
+            }
         }
         app.check_updates(false);
         app
@@ -503,6 +514,11 @@ impl App {
         let tip = format!("EmberBar ({})", self.cfg.hotkey);
         self.notify_url = url.into();
         self.tray.notify(self.cfg.tray, &tip, title, text);
+    }
+
+    fn notify_updated(&mut self) {
+        let v = env!("CARGO_PKG_VERSION");
+        self.notify(&format!("EmberBar updated to {v}"), "Click to see what's new.", update::page(v));
     }
 
     /// Tell the user about a new version once, unless it's about to install
@@ -661,6 +677,7 @@ impl App {
         }
         self.slow.send(Job::Recent { after: self.history.cleared });
         self.indexer_stale = self.files.status.service.load(Ordering::Relaxed) && update::indexer_stale();
+        self.indexer_row = self.indexer_stale && update::offer_indexer();
         // EmberBar runs for weeks at a time; look again a few times a day.
         if self.update_at.is_none_or(|t| t.elapsed().as_secs() > 6 * 3600) {
             self.check_updates(false);
@@ -673,6 +690,10 @@ impl App {
             return;
         }
         self.visible = false;
+        // Closed before anyone could read it: Windows kept another window in front.
+        if self.updated.take().is_some_and(|t| t.elapsed().as_millis() < 2500) {
+            self.notify_updated();
+        }
         unsafe {
             ShowWindow(self.hwnd, SW_HIDE).ok().ok();
             KillTimer(Some(self.hwnd), TIMER_CARET).ok();
@@ -770,7 +791,7 @@ impl App {
     fn install_now(&mut self) {
         let UpdateState::Ready(r, setup) = self.updater.state() else { return };
         self.history.save();
-        if update::install(&setup, &r.version) {
+        if update::install(&setup, &r.version, self.install_asked) {
             crate::log(format!("update: installing {}", r.version));
             self.updater.clear();
         } else {
@@ -918,8 +939,11 @@ impl App {
             if let Some(u) = self.update_row() {
                 rows.insert(0, u);
             }
-            if self.indexer_stale {
+            if self.indexer_row {
                 rows.insert(0, sources::indexer_item());
+            }
+            if self.updated.is_some() {
+                rows.insert(0, sources::updated_item());
             }
             if self.cfg.show_recent {
                 for r in self.history.top(5).into_iter().chain(sources::recent_items(&self.recent)) {
@@ -1389,7 +1413,7 @@ impl App {
                 }
             }
         }
-        if it.kind != Kind::Setting && !matches!(it.action, Action::Window(_) | Action::EmberBar(_) | Action::Note(_) | Action::AddShortcut(..) | Action::RemoveShortcut(_) | Action::Timer(..)) {
+        if it.kind != Kind::Setting && it.key != "h:updated" && !matches!(it.action, Action::Window(_) | Action::EmberBar(_) | Action::Note(_) | Action::AddShortcut(..) | Action::RemoveShortcut(_) | Action::Timer(..)) {
             self.history.record(&q, &it);
         }
         if hide {

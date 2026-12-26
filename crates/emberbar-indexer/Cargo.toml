@@ -1,7 +1,9 @@
 [package]
 name = "emberbar-indexer"
 description = "EmberBar's NTFS indexing service"
-version.workspace = true
+# Its own version: raise it to the release's when the service (or the part of
+# emberbar-core it uses) changes. People are then asked to update it, which needs admin.
+version = "2.0.0"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true

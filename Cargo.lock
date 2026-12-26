@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "emberbar"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "embed-resource",
  "emberbar-core",
@@ -79,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "emberbar-bench"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "emberbar-core",
  "windows-sys",
@@ -87,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "emberbar-core"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "memchr",
  "rayon",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "emberbar-indexer"
-version = "2.0.1"
+version = "2.0.0"
 dependencies = [
  "embed-resource",
  "emberbar-core",

@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO};
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Networking::WinHttp::*;
@@ -132,29 +133,63 @@ impl Updater {
 }
 
 /// Start the downloaded setup. It closes EmberBar, installs over it and starts
-/// it again in the background; the file indexer service is left as it is.
-pub fn install(setup: &Path, version: &str) -> bool {
+/// it again; the file indexer service is left as it is. `asked`: the user chose
+/// to install it, so EmberBar opens again afterwards to show that it worked.
+pub fn install(setup: &Path, version: &str, asked: bool) -> bool {
+    if asked {
+        std::fs::write(asked_file(), version).ok();
+    }
     std::fs::write(attempt_file(), version).ok();
     let args = w!("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE");
     let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(setup.as_os_str()), args, PCWSTR::null(), SW_HIDE) };
     r.0 as isize > 32
 }
 
-/// Is the indexer service running an older copy than the one beside us? A
-/// quiet update doesn't touch the service, since replacing it needs admin.
+/// Is the indexer service an older version than the one beside us? A quiet
+/// update doesn't touch the service, since replacing it needs admin.
 pub fn indexer_stale() -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
-    let ours = exe.with_file_name("emberbar-indexer.exe");
     let installed = std::env::var_os("ProgramFiles")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(r"C:\Program Files"))
         .join("EmberBar")
         .join("emberbar-indexer.exe");
-    match (std::fs::metadata(ours), std::fs::metadata(installed)) {
-        // The service copies itself there with its timestamp intact.
-        (Ok(a), Ok(b)) => a.len() != b.len() || a.modified().ok() != b.modified().ok(),
+    match (file_version(&exe.with_file_name("emberbar-indexer.exe")), file_version(&installed)) {
+        (Some(ours), Some(theirs)) => ours > theirs,
         _ => false,
     }
+}
+
+/// The version number stored in a program file.
+fn file_version(path: &Path) -> Option<u64> {
+    let name = HSTRING::from(path.as_os_str());
+    unsafe {
+        let len = GetFileVersionInfoSizeW(&name, None);
+        if len == 0 {
+            return None;
+        }
+        let mut data = vec![0u8; len as usize];
+        GetFileVersionInfoW(&name, None, len, data.as_mut_ptr().cast()).ok()?;
+        let (mut info, mut n) = (std::ptr::null_mut(), 0);
+        if !VerQueryValueW(data.as_ptr().cast(), w!("\\"), &mut info, &mut n).as_bool() || (n as usize) < std::mem::size_of::<VS_FIXEDFILEINFO>() {
+            return None;
+        }
+        let v = std::ptr::read_unaligned(info as *const VS_FIXEDFILEINFO);
+        Some((v.dwFileVersionMS as u64) << 32 | v.dwFileVersionLS as u64)
+    }
+}
+
+/// Offer the newer indexer at the top of the list? Once for each
+/// new indexer; after that it's there when searched for.
+pub fn offer_indexer() -> bool {
+    let file = crate::config::dir().join("indexer-offered.txt");
+    let ours = std::env::current_exe().ok().and_then(|e| file_version(&e.with_file_name("emberbar-indexer.exe")));
+    let v = ours.unwrap_or(0).to_string();
+    let new = !std::fs::read_to_string(&file).is_ok_and(|t| t.trim() == v);
+    if new {
+        std::fs::write(&file, &v).ok();
+    }
+    new
 }
 
 /// Was the user already told about `version`? Each version is announced once.
@@ -166,13 +201,24 @@ pub fn set_announced(version: &str) {
     std::fs::write(crate::config::dir().join("update-announced.txt"), version).ok();
 }
 
-/// Did an automatic update just install this version? True once.
+/// Did an update just install this version? True once.
 pub fn just_updated() -> bool {
     let done = std::fs::read_to_string(attempt_file()).is_ok_and(|v| v.trim() == env!("CARGO_PKG_VERSION"));
     if done {
         std::fs::remove_file(attempt_file()).ok();
     }
     done
+}
+
+/// Did the user ask for the update that just installed this version? True once.
+pub fn asked_for() -> bool {
+    let asked = std::fs::read_to_string(asked_file()).is_ok_and(|v| v.trim() == env!("CARGO_PKG_VERSION"));
+    std::fs::remove_file(asked_file()).ok();
+    asked
+}
+
+fn asked_file() -> PathBuf {
+    crate::config::dir().join("update-asked.txt")
 }
 
 /// The release notes for `version`.
@@ -277,6 +323,15 @@ fn get(url: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::newer;
+
+    #[test]
+    fn reads_program_versions() {
+        let me = std::env::current_exe().unwrap();
+        let mut n = env!("CARGO_PKG_VERSION").split('.').map(|p| p.parse::<u64>().unwrap());
+        let (a, b, c) = (n.next().unwrap(), n.next().unwrap(), n.next().unwrap());
+        assert_eq!(super::file_version(&me), Some(a << 48 | b << 32 | c << 16));
+        assert_eq!(super::file_version(std::path::Path::new("nope.exe")), None);
+    }
 
     #[test]
     fn versions() {

@@ -158,11 +158,12 @@ fn main() {
 
         config::adopt_heimdall();
         let app = App::new(hwnd);
+        let updated = app.updated.is_some();
         APP.with(|a| *a.borrow_mut() = Some(app));
 
         let _hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_foreground), 0, 0, WINEVENT_OUTOFCONTEXT);
 
-        if !std::env::args().any(|a| a == "--background") {
+        if updated || !std::env::args().any(|a| a == "--background") {
             PostMessageW(Some(hwnd), WM_APP_SHOW, WPARAM(0), LPARAM(0)).ok();
         }
 
