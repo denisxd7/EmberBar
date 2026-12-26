@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2529"/><stop offset="1" stop-color="#170f14"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".62" r=".55"><stop offset="0" stop-color="#ff6a2b" stop-opacity=".55"/><stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/></radialGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d3d"/><stop offset=".55" stop-color="#ff8a2b"/><stop offset="1" stop-color="#ffc044"/></linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd76a"/><stop offset="1" stop-color="#fff6d8"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#tile)"/>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#glow)"/>
+  <rect x="10" y="10" width="236" height="236" rx="56" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="4"/>
+  <path fill="url(#flame)" d="M134 32c6 30 50 50 50 96a56 56 0 0 1-112 0c0-24 12-40 24-52 2 14 8 22 18 26-4-28 4-52 20-70z"/>
+  <path fill="url(#core)" d="M131 106c4 16 23 24 23 45a26 26 0 0 1-52 0c0-11 5-19 11-25 2 6 5 9 9 11-1-12 3-22 9-31z"/>
+  <rect x="46" y="194" width="164" height="26" rx="13" fill="#fff3e2"/>
+</svg>
