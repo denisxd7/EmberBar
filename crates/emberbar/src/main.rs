@@ -7,6 +7,7 @@ mod app;
 mod apps;
 mod config;
 mod convert;
+mod dates;
 mod edit;
 mod files;
 mod flow;

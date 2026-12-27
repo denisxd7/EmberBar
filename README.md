@@ -39,7 +39,7 @@ To remove it, use Settings > Apps like any other program.
 
 **Your own shortcuts.** Make `insta` open instagram.com, or give any word a file, folder or website. Add them in Settings, or type `shortcut insta instagram.com`.
 
-**Quick answers.** Maths, unit conversion, Base64, timers and web searches, right in the search bar. DuckDuckGo is the default, and you can change it.
+**Quick answers.** Maths, unit conversion, dates, Base64, timers and web searches, right in the search bar. DuckDuckGo is the default, and you can change it.
 
 **Christmas mode.** Snow falls in the search window. It's off until you turn it on.
 
@@ -49,11 +49,12 @@ To remove it, use Settings > Apps like any other program.
 
 | Type | What you get |
 |---|---|
-| `chr`, `vsc` | Apps, by the start of the name or its initials |
+| `chr`, `vsc`, `ntoepad` | Apps, by the start of the name, its initials, or with a typo |
 | `report ext:pdf`, `holiday type:image` | Files, with filters such as `in:`, `size:>100mb`, `mod:week` and `-in:node_modules` |
 | `bluetooth`, `power options` | Windows settings and Control Panel |
 | `github.com` | Opens the site |
 | `2^10 * 3`, `10 km to mi`, `b64 hello` | The answer, and Enter copies it |
+| `days until 25 dec`, `today + 30 days` | How many days, or which date |
 | `timer 10m tea` | A notification when the time is up |
 | `volume up`, `mute`, `next track` | Sound and music |
 | `>` | Switch between open windows |

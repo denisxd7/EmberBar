@@ -315,6 +315,52 @@ pub fn fuzzy_words(query: &str, t: &Target) -> Option<(i32, Vec<usize>)> {
     Some((total / words.len() as i32, all))
 }
 
+/// Does `query` look like a misspelling of the target, as `ntoepad` is of
+/// Notepad? Each word may be a letter or two off the start of one of its words.
+pub fn typo(query: &str, t: &Target) -> bool {
+    let mut any = false;
+    for w in query.split_whitespace() {
+        let q: Vec<char> = w.to_lowercase().chars().collect();
+        if t.starts.iter().any(|&s| t.lower[s..].starts_with(&q)) {
+            continue;
+        }
+        let allowed = match q.len() {
+            0..=3 => return false,
+            4..=6 => 1,
+            _ => 2,
+        };
+        let near = |&s: &usize| {
+            let word = &t.lower[s..];
+            // The first letter is nearly always right, or swapped with the second.
+            (word[0] == q[0] || (word[0] == q[1] && word.get(1) == Some(&q[0]))) && prefix_edits(&q, word) <= allowed
+        };
+        if !t.starts.iter().any(near) {
+            return false;
+        }
+        any = true;
+    }
+    any
+}
+
+/// The fewest letters to add, drop, change or swap to turn `q` into a start of `word`.
+fn prefix_edits(q: &[char], word: &[char]) -> usize {
+    let word = &word[..word.len().min(q.len() + 2)];
+    let mut before: Vec<usize> = Vec::new();
+    let mut row: Vec<usize> = (0..=word.len()).collect();
+    for i in 1..=q.len() {
+        let mut next = vec![i];
+        for j in 1..=word.len() {
+            let mut best = (row[j] + 1).min(next[j - 1] + 1).min(row[j - 1] + (q[i - 1] != word[j - 1]) as usize);
+            if i > 1 && j > 1 && q[i - 1] == word[j - 2] && q[i - 2] == word[j - 1] {
+                best = best.min(before[j - 2] + 1);
+            }
+            next.push(best);
+        }
+        before = std::mem::replace(&mut row, next);
+    }
+    row.into_iter().min().unwrap_or(0)
+}
+
 /// Convert char positions to merged UTF-16 ranges for DirectWrite.
 pub fn ranges16(s: &str, positions: &[usize]) -> Vec<(u32, u32)> {
     let mut offs = Vec::with_capacity(s.len() + 1);
@@ -368,6 +414,23 @@ mod tests {
         assert!(s("term", "Windows Terminal").unwrap() > 600);
         assert!(s("zzz", "Notepad").is_none());
         assert!(s("ps", "PowerShell").unwrap() >= 650);
+    }
+
+    #[test]
+    fn typos() {
+        let t = |q: &str, name: &str| typo(q, &Target::new(name));
+        for (q, name) in [
+            ("ntoepad", "Notepad"), ("ontepad", "Notepad"), ("notepda", "Notepad"), ("chrmoe", "Google Chrome"), ("chrone", "Google Chrome"),
+            ("fierfox", "Firefox"), ("discrod", "Discord"), ("spotfiy", "Spotify"), ("visaul studio", "Visual Studio Code"), ("clac", "Calculator"),
+        ] {
+            assert!(t(q, name), "{q} {name}");
+        }
+        for (q, name) in [
+            ("not", "Notepad"), ("note", "Notepad"), ("report", "Notepad"), ("chat", "Google Chrome"), ("steam", "Settings"), ("word", "WinRAR"),
+            ("paint", "Photos"), ("", "Notepad"), ("ab", "A"), ("invoice", "Inkscape"),
+        ] {
+            assert!(!t(q, name), "{q} {name}");
+        }
     }
 
     #[test]

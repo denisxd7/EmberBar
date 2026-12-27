@@ -339,6 +339,12 @@ pub fn hstring(s: &str) -> HSTRING {
     HSTRING::from(s)
 }
 
+/// Today's date as (year, month, day).
+pub fn local_date() -> (i64, i64, i64) {
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    (t.wYear.into(), t.wMonth.into(), t.wDay.into())
+}
+
 /// Local time as "2026-10-30 14:05", for notes.
 pub fn local_timestamp() -> String {
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };

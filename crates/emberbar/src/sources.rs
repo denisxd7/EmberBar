@@ -4,7 +4,7 @@
 use crate::actions::url_encode;
 use crate::apps::{App, Applet};
 use crate::config::Config;
-use crate::convert;
+use crate::{convert, dates};
 use crate::items::*;
 use crate::items::Setting as S;
 use crate::platform::{self, pretty_path};
@@ -43,6 +43,7 @@ const G_LIST: char = '\u{E8FD}';
 const G_UPDATE: char = '\u{E895}';
 const G_COPY: char = '\u{E8C8}';
 const G_ABOUT: char = '\u{E946}';
+const G_DATE: char = '\u{E787}';
 const G_TIMER: char = '\u{E916}';
 const G_VOLUME: char = '\u{E767}';
 const G_MUTE: char = '\u{E74F}';
@@ -211,6 +212,14 @@ pub fn instant(q: &str, ctx: &Ctx, own: HWND) -> (Vec<Item>, bool) {
         out.push(it);
     }
 
+    // `days until 25 dec`, `today + 30 days`.
+    let (y, m, d) = platform::local_date();
+    if let Some(a) = dates::day_number(y, m, d).and_then(|today| dates::answer(q, today)) {
+        let mut it = Item::new(a.title, format!("{}  \u{b7}  Enter to copy", a.detail), Kind::Calc, Icon::Glyph(G_DATE), Action::Copy(a.copy));
+        it.score = 10_000;
+        out.push(it);
+    }
+
     // A website address opens as one.
     if let Some(url) = convert::website(q) {
         let mut it = Item::new(format!("Open {q}"), &url, Kind::Web, Icon::Glyph(G_GLOBE), Action::Url(url.clone())).with_key(format!("u:{}", url.to_lowercase()));
@@ -225,16 +234,26 @@ pub fn instant(q: &str, ctx: &Ctx, own: HWND) -> (Vec<Item>, bool) {
         out.push(it);
     }
 
+    let app_item = |app: &crate::apps::App, score: i32, pos: &[usize]| {
+        let sub = app.path.as_deref().map(pretty_path).unwrap_or_default();
+        let mut it = Item::new(&app.name, sub, Kind::App, Icon::Shell(app.launch_uri()), Action::Open(app.launch_uri()))
+            .with_key(format!("a:{}", app.id.to_lowercase()));
+        it.score = score;
+        it.hl = ranges16(&app.name, pos);
+        it.path = app.path.clone();
+        it
+    };
+    let mut found = false;
     for app in ctx.apps {
         if let Some((score, pos)) = fuzzy_words(q, &app.target) {
-            let sub = app.path.as_deref().map(pretty_path).unwrap_or_default();
-            let mut it = Item::new(&app.name, sub, Kind::App, Icon::Shell(app.launch_uri()), Action::Open(app.launch_uri()))
-                .with_key(format!("a:{}", app.id.to_lowercase()));
-            it.score = score;
-            it.hl = ranges16(&app.name, &pos);
-            it.path = app.path.clone();
-            out.push(it);
+            found |= score >= 450;
+            out.push(app_item(app, score, &pos));
         }
+    }
+    // Nothing really matched, so it may be misspelt: `ntoepad`. These go below
+    // files that do have what was typed in their name.
+    if !found {
+        out.extend(ctx.apps.iter().filter(|a| typo(q, &a.target)).map(|a| app_item(a, TYPO_SCORE, &[])));
     }
 
     if q.chars().count() >= 2 {
@@ -556,6 +575,7 @@ fn tips() -> Vec<Item> {
         ("github.com", "Open a website by its address", G_GLOBE, ""),
         ("10 km to mi", "Convert length, weight, volume, speed, data, time and temperature", G_CALC, ""),
         ("timer 10m tea", "Get a notification when the time is up; timer lists the running ones", G_TIMER, "timer "),
+        ("days until 25 dec", "Also today + 30 days, 3 weeks ago, what day is 14 march", G_DATE, "days until "),
         ("volume, mute, next track", "Control sound and music", G_VOLUME, ""),
         ("note buy milk", "Add a line to your notes file (notes in the config)", G_NOTE, "note "),
         ("shortcut insta instagram.com", "Make a word open a site, file, folder or app; shortcut lists them", G_TIP, "shortcut "),
@@ -576,6 +596,9 @@ fn tips() -> Vec<Item> {
     }
     out
 }
+
+/// Above files that only match by scattered letters, below real matches.
+const TYPO_SCORE: i32 = 150;
 
 /// The settings page's tabs.
 pub const TABS: [&str; 5] = ["General", "Look", "Search", "Shortcuts", "More"];
